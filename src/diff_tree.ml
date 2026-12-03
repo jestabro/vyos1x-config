@@ -65,7 +65,9 @@ module Diff_tree = struct
             let ov = ldata.values in
             let v = rdata.values in
             match ov, v with
-            | [_], [_] -> if ov = v then { res with comment_changeset = comment_changeset }
+            | [_], [_] -> if ov = v then
+                          { res with comment_changeset = comment_changeset;
+                            inter = (Config_tree.clone[@alert "-exn"]) ~descent:false res.left res.inter path; }
                           else
                           { res with sub = (Config_tree.clone[@alert "-exn"]) res.left res.sub path;
                             del = (Config_tree.clone[@alert "-exn"]) res.left res.del path;
