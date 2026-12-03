@@ -312,8 +312,18 @@ let prune_delete node path =
         | false -> node
     else node
 
+let child_comments path children =
+    let func acc child =
+        let name = Vytree.name_of_node child in
+        let data = Vytree.data_of_node child in
+        match data.comment with
+        | None -> acc
+        | _ as c -> (path @ [name], c) :: acc
+    in
+    List.fold_left func [] children
+
 (* copy node paths between trees *)
-let rec clone_path ?(descent=true) ?(set_values=None) old_root new_root path_done path_remaining =
+let rec clone_path ?(descent=true) ?(set_values=None) comment_set old_root new_root path_done path_remaining =
     (* raises:
         [Vytree.Nonexistent_path]
        alert exn Vytree.get:
@@ -326,7 +336,8 @@ let rec clone_path ?(descent=true) ?(set_values=None) old_root new_root path_don
         [Vytree.Insert_error] not possible as calls are on path_existing @ [name]
      *)
     match path_remaining with
-    | [] | [_] ->
+    | [] -> new_root, comment_set
+    | [_] ->
         let path_total = path_done @ path_remaining in
         let old_node = (Vytree.get[@alert "-exn"]) old_root path_total in
         let data =
@@ -334,19 +345,34 @@ let rec clone_path ?(descent=true) ?(set_values=None) old_root new_root path_don
             | Some v -> { (Vytree.data_of_node old_node) with values = v }
             | None -> Vytree.data_of_node old_node
         in
+        let comment_set =
+            match data.comment with
+            | None -> comment_set
+            | _ as c -> (path_total, c) :: comment_set
+        in
         if descent then
             let children' = Vytree.children_of_node old_node in
-            (Vytree.insert[@alert "-exn"]) ~position:Lexical ~children:children' new_root path_total data
+            let comment_set' = child_comments path_total children' in
+            (Vytree.insert[@alert "-exn"]) ~position:Lexical ~children:children'
+                new_root path_total data,
+            comment_set' @ comment_set
         else
-            (Vytree.insert[@alert "-exn"]) ~position:Lexical new_root path_total data
+            (Vytree.insert[@alert "-exn"]) ~position:Lexical
+                new_root path_total data,
+            comment_set
     | name :: names ->
         let path_done = path_done @ [name] in
         let old_node = (Vytree.get[@alert "-exn"]) old_root path_done in
         let data = Vytree.data_of_node old_node in
+        let comment_set =
+            match data.comment with
+            | None -> comment_set
+            | _ as c -> (path_done, c) :: comment_set
+        in
         let new_root =
             (Vytree.insert[@alert "-exn"]) ~position:Lexical new_root path_done data
         in
-        clone_path ~descent:descent ~set_values:set_values old_root new_root path_done names
+        clone_path ~descent:descent ~set_values:set_values comment_set old_root new_root path_done names
 
 let clone ?(descent=true) ?(set_values=None) old_root new_root path =
     (* raises:
@@ -357,8 +383,26 @@ let clone ?(descent=true) ?(set_values=None) old_root new_root path =
     | _ ->
             let path_existing = Vytree.get_existent_path new_root path in
             let path_remaining = Vylist.complement path path_existing in
-            clone_path ~descent:descent ~set_values:set_values
-                old_root new_root path_existing path_remaining
+            let comment_set = [] in
+            let tree, _ =
+                clone_path ~descent:descent ~set_values:set_values
+                    comment_set old_root new_root path_existing path_remaining
+            in tree
+
+let clone_with_comment_set ?(descent=true) ?(set_values=None) old_root new_root path =
+    (* raises:
+        [Vytree.Nonexistent_path] from clone_path
+     *)
+    match path with
+    | [] -> if descent then (old_root, []) else (new_root, [])
+    | _ ->
+            let path_existing = Vytree.get_existent_path new_root path in
+            let path_remaining = Vylist.complement path path_existing in
+            let comment_set = [] in
+            let tree, comment_set =
+                clone_path ~descent:descent ~set_values:set_values
+                    comment_set old_root new_root path_existing path_remaining
+            in (tree, comment_set)
 
 
 module Renderer =

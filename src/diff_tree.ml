@@ -35,7 +35,10 @@ module Diff_tree = struct
          *)
         match m with
         | Added ->
-            {res with add = (Config_tree.clone[@alert "-exn"]) res.right res.add path; }
+            let add_tree, comment_set =
+                (Config_tree.clone_with_comment_set[@alert "-exn"]) res.right res.add path
+            in
+            {res with add = add_tree; comment_changeset = comment_set @ res.comment_changeset; }
 
         | Subtracted ->
             {res with sub = (Config_tree.clone[@alert "-exn"]) res.left res.sub path;

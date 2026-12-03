@@ -92,6 +92,9 @@ val value_paths_of_tree : t -> string list list
 val clone : ?descent:bool -> ?set_values:string list option -> t -> t -> string list -> t
 [@@alert exn "Vytree.Nonexistent_path"]
 
+val clone_with_comment_set : ?descent:bool -> ?set_values:string list option -> t -> t -> string list -> t * (string list * string option) list
+[@@alert exn "Vytree.Nonexistent_path"]
+
 val render_commands : ?op:command -> t -> string list -> string
 [@@alert exn "Vytree.Nonexistent_path"]
 
