@@ -345,26 +345,30 @@ let rec clone_path ?(descent=true) ?(set_values=None) comment_set old_root new_r
             | Some v -> { (Vytree.data_of_node old_node) with values = v }
             | None -> Vytree.data_of_node old_node
         in
-        let comment_set =
+        let comment_set' =
             match data.comment with
             | None -> comment_set
             | _ as c -> (path_total, c) :: comment_set
         in
         if descent then
             let children' = Vytree.children_of_node old_node in
-            let comment_set' = child_comments path_total children' in
+            let comment_set'' = child_comments path_total children' in
+            let tree =
             (Vytree.insert[@alert "-exn"]) ~position:Lexical ~children:children'
-                new_root path_total data,
-            comment_set' @ comment_set
+                new_root path_total data
+            in
+            (tree, comment_set'' @ comment_set')
         else
+            let tree =
             (Vytree.insert[@alert "-exn"]) ~position:Lexical
-                new_root path_total data,
-            comment_set
+                new_root path_total data
+            in
+            (tree, comment_set')
     | name :: names ->
         let path_done = path_done @ [name] in
         let old_node = (Vytree.get[@alert "-exn"]) old_root path_done in
         let data = Vytree.data_of_node old_node in
-        let comment_set =
+        let comment_set' =
             match data.comment with
             | None -> comment_set
             | _ as c -> (path_done, c) :: comment_set
@@ -372,7 +376,7 @@ let rec clone_path ?(descent=true) ?(set_values=None) comment_set old_root new_r
         let new_root =
             (Vytree.insert[@alert "-exn"]) ~position:Lexical new_root path_done data
         in
-        clone_path ~descent:descent ~set_values:set_values comment_set old_root new_root path_done names
+        clone_path ~descent:descent ~set_values:set_values comment_set' old_root new_root path_done names
 
 let clone ?(descent=true) ?(set_values=None) old_root new_root path =
     (* raises:
